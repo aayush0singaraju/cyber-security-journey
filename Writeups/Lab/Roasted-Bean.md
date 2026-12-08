@@ -1,9 +1,13 @@
 # Penetration Test Report — The Roasted Bean Cafe
 
 **Tester:** Aayush Singaraju
+
 **Date:** June 13, 2026
+
 **Target:** 192.168.1.106 (internal lab environment)
+
 **Engagement type:** Authorized lab assessment
+
 **Tester platform:** Kali Linux (192.168.223.17), routed through pfSense firewall
 
 ---
