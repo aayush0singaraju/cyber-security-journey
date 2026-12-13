@@ -214,7 +214,7 @@ If all of these reply, the full chain works: **Kali → pfSense → isolated vic
 
 ---
 
-## Troubleshooting log — issue I hit
+## Troubleshooting log — issue 1
 
 After getting everything configured, I went back into the Virtual Network Editor, re-selected the network interfaces for each VM, and rebooted all three VMs in order (Kali → pfSense → Ubuntu).
 
@@ -223,8 +223,78 @@ After getting everything configured, I went back into the Virtual Network Editor
 - `ip route` on Kali — confirm the `192.168.1.0/24 via <pfSense IP>` route is still there (the systemd service from Step 7 should reapply it automatically, but worth checking).
 - On pfSense's console, confirm WAN and LAN still show the correct IPs — sometimes re-touching adapter settings in VMware can shuffle which adapter pfSense thinks is which.
 - Ping pfSense's LAN IP (`192.168.1.1`) from both Kali and Ubuntu as the first sanity check before testing anything further — it tells you immediately which side of the connection is broken.
-
 ---
+
+## Issue 2 — Kali Unable to Ping Ubuntu After Restart
+
+After restarting the homelab, Kali Linux was unable to ping the Ubuntu machine, despite both machines being able to communicate with pfSense.
+
+### Troubleshooting
+
+Checked connectivity:
+
+- Kali → pfSense: Successful
+- Ubuntu → pfSense: Successful
+- pfSense → Kali: Successful
+- pfSense → Ubuntu: Successful
+- Kali → Ubuntu: Failed
+
+Checked Kali's routing table:
+
+    ip route
+
+Discovered that Kali was missing a route to the Ubuntu network (`192.168.1.0/24`) through pfSense.
+
+### Temporary Fix
+
+Added a static route to direct traffic destined for the Ubuntu network through pfSense's WAN IP:
+
+    sudo ip route add 192.168.1.0/24 via 192.168.223.128
+
+Verified the route:
+
+    ip route get 192.168.1.191
+
+Expected output should show:
+- `via 192.168.223.128` → pfSense WAN IP
+- `src <Kali-IP>` → Kali's source IP
+
+Tested connectivity:
+
+    ping 192.168.1.191
+
+**Result:** Successful.
+
+### Permanent Fix — NetworkManager
+
+The temporary route would disappear after restarting Kali. Used NetworkManager (`nmcli`) to make the route persistent.
+
+**1. Identify the network connection:**
+
+    nmcli con show
+
+**2. Add the persistent static route:**
+
+    sudo nmcli con mod "Wired connection 1" +ipv4.routes "192.168.1.0/24 192.168.223.128"
+
+**3. Reactivate the connection:**
+
+    sudo nmcli con up "Wired connection 1"
+
+**4. Verify the configuration:**
+
+    ip route
+    ip route get 192.168.1.191
+    ping 192.168.1.191
+
+### Outcome
+
+- Restored connectivity between Kali and Ubuntu.
+- Configured a persistent static route through pfSense.
+- Confirmed successful communication between the two networks.
+
+**Key Takeaway:** A machine can communicate with its gateway but still lack the routing information required to reach another subnet. Checking the routing table is an important first step when troubleshooting inter-network connectivity.
+ 
 
 ## Quick reference
 
